@@ -2,13 +2,14 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
         description: Release tag
         required: true
-        default: v0.2.0
+        default: latest
 
 permissions:
   contents: write
@@ -19,14 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --locked
-      - run: cargo build --release --locked
+      - run: cargo test
+      - run: cargo build --release
       - name: Package
         run: tar -C target/release -czf fen-generator-linux-x86_64.tar.gz fen-generator
       - name: Publish release asset
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'latest' }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" fen-generator-linux-x86_64.tar.gz --clobber
