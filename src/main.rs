@@ -7,6 +7,7 @@ use std::process;
 
 const MIN_RANDOM_MOVES: u32 = 5;
 const MAX_RANDOM_MOVES: u32 = 25;
+const MAX_GENERATION_ATTEMPTS: usize = 10_000;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Command {
@@ -51,25 +52,31 @@ fn generate(count: usize, output: Option<String>) -> io::Result<()> {
     };
 
     for _ in 0..count {
-        let fen = generate_random_fen(&mut rng);
-        debug_assert!(validate_fen(&fen).is_ok());
-        writeln!(writer, "{fen}")?;
+        writeln!(writer, "{}", generate_random_fen(&mut rng))?;
     }
     writer.flush()
 }
 
 fn generate_random_fen<R: Rng + ?Sized>(rng: &mut R) -> String {
-    let mut board = Board::start_pos();
-    let move_count = rng.gen_range(MIN_RANDOM_MOVES..=MAX_RANDOM_MOVES);
+    for _ in 0..MAX_GENERATION_ATTEMPTS {
+        let mut board = Board::start_pos();
+        let move_count = rng.gen_range(MIN_RANDOM_MOVES..=MAX_RANDOM_MOVES);
 
-    for _ in 0..move_count {
-        let legal_moves = board.generate_moves();
-        if legal_moves.is_empty() {
-            break;
+        for _ in 0..move_count {
+            let legal_moves = board.generate_moves();
+            if legal_moves.is_empty() {
+                break;
+            }
+            board.apply_move(legal_moves[rng.gen_range(0..legal_moves.len())]);
         }
-        board.apply_move(legal_moves[rng.gen_range(0..legal_moves.len())]);
+
+        let fen = board.fen();
+        if validate_fen(&fen).is_ok() {
+            return fen;
+        }
     }
-    board.fen()
+
+    panic!("failed to generate a valid FEN after {MAX_GENERATION_ATTEMPTS} attempts");
 }
 
 fn validate_file(path: &str) -> Result<(), String> {
@@ -89,6 +96,9 @@ fn validate_file(path: &str) -> Result<(), String> {
         }
     }
 
+    if total == 0 {
+        return Err("the file contains no FEN positions".into());
+    }
     if invalid > 0 {
         return Err(format!("{invalid} of {total} FEN positions are invalid"));
     }
@@ -114,6 +124,8 @@ fn validate_fen(fen: &str) -> Result<(), String> {
     let mut black_king = 0;
     let mut white_pawns = 0;
     let mut black_pawns = 0;
+    let mut white_pieces = 0;
+    let mut black_pieces = 0;
     let mut squares = [[' '; 8]; 8];
 
     for (rank_index, rank) in ranks.iter().enumerate() {
@@ -139,6 +151,11 @@ fn validate_fen(fen: &str) -> Result<(), String> {
                 }
                 squares[rank_index][file] = ch;
                 file += 1;
+                if ch.is_ascii_uppercase() {
+                    white_pieces += 1;
+                } else {
+                    black_pieces += 1;
+                }
                 match ch {
                     'K' => white_king += 1,
                     'k' => black_king += 1,
@@ -164,6 +181,9 @@ fn validate_fen(fen: &str) -> Result<(), String> {
     }
     if white_pawns > 8 || black_pawns > 8 {
         return Err("a side cannot have more than 8 pawns".into());
+    }
+    if white_pieces > 16 || black_pieces > 16 {
+        return Err("a side cannot have more than 16 pieces".into());
     }
     if fields[1] != "w" && fields[1] != "b" {
         return Err("active colour must be w or b".into());
@@ -343,7 +363,7 @@ mod tests {
     #[test]
     fn generated_positions_validate() {
         let mut rng = rand::thread_rng();
-        for _ in 0..100 {
+        for _ in 0..1_000 {
             assert!(validate_fen(&generate_random_fen(&mut rng)).is_ok());
         }
     }
