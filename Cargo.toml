@@ -1,0 +1,10 @@
+[package]
+name = "fen-generator"
+version = "0.1.0"
+edition = "2021"
+description = "Generate random legal chess FEN positions by playing random legal moves."
+license = "MIT"
+
+[dependencies]
+pleco = "0.5"
+rand = "0.8"
