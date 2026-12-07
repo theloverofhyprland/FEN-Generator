@@ -1,65 +1,39 @@
 # FEN-Generator
 
-Rust CLI tool that generates random legal chess FEN positions.
+Rust CLI for generating and validating legal chess FEN positions with [Pleco](https://crates.io/crates/pleco).
 
-The generator starts from the standard chess starting position, then plays a random number of legal half-moves from **5 to 25** using [`pleco`](https://crates.io/crates/pleco). Every printed line is one generated FEN.
+## Generate positions
 
-## Install
-
-```bash
-cargo build --release
-```
-
-## Usage
-
-Generate one FEN to stdout:
-
-```bash
-cargo run --release
-```
-
-Generate 10 FEN positions to stdout:
-
-```bash
-cargo run --release -- 10
-```
-
-Same thing with a named flag:
-
-```bash
-cargo run --release -- --count 10
-```
-
-Generate 100 FEN positions and write them to a file:
+Each position starts from the standard board and receives **5 to 25 random legal half-moves**.
 
 ```bash
 cargo run --release -- --count 100 --output fens.txt
+cargo run --release -- 10
 ```
 
-Short flags also work:
+Without `--output`, one FEN is printed per line to stdout.
+
+## Validate FEN
 
 ```bash
-cargo run --release -- -n 100 -o fens.txt
+cargo run --release -- validate "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+cargo run --release -- validate-file fens.txt
 ```
 
-## Output format
+Validation rejects malformed or inconsistent positions, including:
 
-One FEN per line:
+- missing or duplicate kings;
+- pawns on the first/eighth rank or more than eight pawns per side;
+- invalid side-to-move, counters and rank widths;
+- castling rights without the required king and rook;
+- inconsistent en-passant targets;
+- positions rejected by Pleco's legality checks;
+- non-canonical FEN text.
 
-```text
-rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1
-```
+A valid single position prints `valid`. File validation prints `valid: N`; any invalid line makes the process exit with code 1.
 
-## How it works
+## Releases
 
-For each FEN:
+Linux x86-64 binaries are attached to GitHub Releases. Create one manually from Actions → **Release**, or push a tag such as `v0.2.0`.
 
-1. Create the standard starting board.
-2. Pick a random number from 5 to 25.
-3. Generate all legal moves for the current position.
-4. Pick one random legal move.
-5. Play it on the board.
-6. Repeat until the selected move count is reached or the game has no legal moves.
-7. Print the final position as FEN.
-
-The positions are legal because every position is reached by applying legal moves from the starting chess position.
+The `image2fen` training pipeline downloads this release binary and uses it to create legal labels for synthetic chessboard images.
